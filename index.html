@@ -1030,7 +1030,7 @@
 
   function pedirConfirmacion(p, descriptor) {
     pausaHasta = Date.now() + 60000;
-    let n = 3;
+    let n = 8;   // segundos para cancelar con "No soy yo"
     const pintar = () => camMsg(p.nombre, (tipoMarca === 'INGRESO' ? 'Marcando INGRESO' : 'Marcando SALIDA') + ' en ' + n + '… Si no es usted, toque "No soy yo".');
     pintar();
     $('confirmar').hidden = false;
