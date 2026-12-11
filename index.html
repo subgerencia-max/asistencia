@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Asistencia GEOARQ</title>
+<style>
+  /* Layout: una sola columna tipo "reloj de obra": reloj grande arriba, una acción grande abajo. */
+  :root {
+    --bg: #eef0ec;          /* concreto claro */
+    --card: #ffffff;
+    --ink: #14232e;         /* azul pizarra GEOARQ */
+    --muted: #5d6b73;
+    --line: #d5dad6;
+    --in: #1d7a55;          /* ingreso */
+    --in-soft: #dcefe5;
+    --out: #b45309;         /* salida */
+    --out-soft: #fbead7;
+    --bad: #b42318;
+    --bad-soft: #fde4e1;
+    --head: #1f3a4d;
+    --head-ink: #ffffff;
+    --f-display: "Barlow Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+    --f-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f171d; --card: #17232c; --ink: #e8eef1; --muted: #9aa8b0; --line: #2a3a45;
+      --in: #3ccf8e; --in-soft: #12352a; --out: #f0a04b; --out-soft: #3a2611;
+      --bad: #ff8a7a; --bad-soft: #3d1a17; --head: #0a1116; --head-ink: #e8eef1;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.45 var(--f-body); -webkit-tap-highlight-color: transparent; }
+  header { background: var(--head); color: var(--head-ink); padding: 14px 16px 18px; }
+  .wrap { max-width: 440px; margin: 0 auto; padding: 0 16px; }
+  header .wrap { padding: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .marca { font: 700 15px/1 var(--f-display); letter-spacing: .14em; text-transform: uppercase; }
+  .marca small { display: block; font: 500 12px/1.3 var(--f-body); letter-spacing: .02em; text-transform: none; opacity: .75; margin-top: 4px; }
+  .reloj { text-align: right; font-variant-numeric: tabular-nums; }
+  .reloj b { display: block; font: 600 30px/1 var(--f-display); letter-spacing: .02em; }
+  .reloj span { font-size: 12px; opacity: .75; }
+
+  main { padding-block: 18px 40px; display: grid; gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 14px; }
+  h1 { font: 700 26px/1.1 var(--f-display); margin: 0; letter-spacing: .01em; text-wrap: balance; }
+  p { margin: 0; }
+  .sub { color: var(--muted); font-size: 14px; }
+  label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  input[type=text], input[type=password], input[type=tel], textarea {
+    width: 100%; font: 500 20px/1.2 var(--f-body); color: var(--ink); background: var(--bg);
+    border: 1.5px solid var(--line); border-radius: 10px; padding: 12px 14px; letter-spacing: .04em;
+  }
+  textarea { font-size: 16px; letter-spacing: 0; min-height: 70px; resize: vertical; }
+  input:focus, textarea:focus { outline: none; border-color: var(--ink); }
+  .check { display: flex; align-items: center; gap: 10px; text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 15px; color: var(--ink); }
+  .check input { width: 20px; height: 20px; accent-color: var(--head); }
+
+  button { font: inherit; cursor: pointer; border: 0; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--muted); outline-offset: 2px; }
+  .btn { width: 100%; padding: 15px; border-radius: 12px; background: var(--ink); color: var(--card); font: 700 18px/1 var(--f-display); letter-spacing: .08em; text-transform: uppercase; }
+  .btn[disabled] { opacity: .5; cursor: wait; }
+  .link { background: none; color: var(--muted); text-decoration: underline; font-size: 14px; padding: 6px; justify-self: center; }
+
+  .estado { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 999px; justify-self: start; }
+  .estado::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+  .estado.dentro { background: var(--in-soft); color: var(--in); }
+  .estado.fuera { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+
+  .marcar { width: 100%; aspect-ratio: 1.6; max-height: 210px; border-radius: 18px; color: #fff; display: grid; place-content: center; gap: 6px; text-align: center; transition: transform .1s; }
+  .marcar:active { transform: scale(.98); }
+  .marcar b { font: 700 40px/1 var(--f-display); letter-spacing: .06em; text-transform: uppercase; }
+  .marcar span { font-size: 14px; opacity: .9; }
+  .marcar.ingreso { background: var(--in); }
+  .marcar.salida { background: var(--out); }
+  @media (prefers-color-scheme: dark) { .marcar { color: #0f171d; } }
+  .marcar[disabled] { opacity: .65; cursor: wait; }
+
+  .gps { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--muted); }
+  .gps svg { flex: none; margin-top: 2px; }
+  .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--ink); animation: g 0.8s linear infinite; flex: none; margin-top: 2px; }
+  @keyframes g { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } .marcar { transition: none; } }
+
+  .rostro { display: flex; gap: 12px; align-items: center; font-size: 14px; color: var(--muted); }
+  .rostro img { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex: none; border: 2px solid var(--line); }
+  .nota { font-size: 14px; background: var(--bg); border: 1px dashed var(--line); border-radius: 10px; padding: 10px 12px; }
+  .grupo { display: grid; gap: 14px; }
+  .exito { border-radius: 12px; padding: 12px 14px; font-size: 15px; background: var(--in-soft); color: var(--in); }
+  .aviso { border-radius: 12px; padding: 12px 14px; font-size: 15px; background: var(--bad-soft); color: var(--bad); }
+
+  .ok-tit { display: flex; align-items: center; gap: 12px; }
+  .ok-ico { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .ok-ico.ingreso { background: var(--in-soft); color: var(--in); }
+  .ok-ico.salida { background: var(--out-soft); color: var(--out); }
+  .hora-grande { font: 700 52px/1 var(--f-display); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 15px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; margin-left: 6px; vertical-align: 1px; }
+  .pill.si { background: var(--in-soft); color: var(--in); }
+  .pill.no { background: var(--out-soft); color: var(--out); }
+  a { color: var(--ink); font-weight: 600; }
+  .pie { text-align: center; font-size: 12px; color: var(--muted); }
+  select, input[type=date], input[type=search] {
+    width: 100%; font: 500 18px/1.2 var(--f-body); color: var(--ink); background: var(--bg);
+    border: 1.5px solid var(--line); border-radius: 10px; padding: 12px 14px;
+  }
+  input[type=file] { font-size: 15px; color: var(--ink); }
+  .btn.sec { background: var(--bg); color: var(--ink); border: 1.5px solid var(--line); }
+  .fila2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .opcion { border: 1.5px solid var(--line); border-radius: 12px; padding: 14px 12px; background: var(--bg); color: var(--ink); text-align: left; display: grid; gap: 4px; }
+  .opcion b { font: 700 18px/1.1 var(--f-display); letter-spacing: .03em; }
+  .opcion span { font-size: 13px; color: var(--muted); }
+  .opcion[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); background: var(--card); }
+  .barra { height: 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+  .barra i { display: block; height: 100%; width: 0; background: var(--in); transition: width .2s; }
+  .novedad-btn { display: flex; gap: 10px; align-items: center; justify-content: center; }
+
+  /* ---------- Computador de obra (SST) ---------- */
+  body.sst .wrap { max-width: 1240px; }
+  .kiosco { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+  @media (max-width: 920px) { .kiosco { grid-template-columns: 1fr; } }
+  .camara { position: relative; background: #0b1218; border-radius: 16px; overflow: hidden; aspect-ratio: 16 / 10; max-width: 100%; }
+  .camara video, .camara canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  .camara .msg { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 22px; background: linear-gradient(to top, rgba(8,14,19,.88), rgba(8,14,19,0)); color: #fff; display: grid; gap: 4px; }
+  .camara .msg b { font: 700 clamp(26px, 3.4vw, 44px)/1.05 var(--f-display); letter-spacing: .02em; }
+  .camara .msg span { font-size: clamp(14px, 1.4vw, 18px); opacity: .85; }
+  .camara.ok-ingreso { box-shadow: 0 0 0 6px var(--in); }
+  .camara.ok-salida { box-shadow: 0 0 0 6px var(--out); }
+  .camara.error { box-shadow: 0 0 0 6px var(--bad); }
+  .lado { display: grid; gap: 14px; }
+  .lado .card { gap: 10px; }
+  .dato { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+  .dato span:first-child { color: var(--muted); }
+  .dato span:last-child { font-weight: 600; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+  .lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 360px; overflow: auto; font-size: 14px; }
+  .lista li { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; padding: 7px 4px; border-bottom: 1px solid var(--line); align-items: center; }
+  .lista li time { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .tag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; letter-spacing: .04em; }
+  .tag.INGRESO { background: var(--in-soft); color: var(--in); }
+  .tag.SALIDA { background: var(--out-soft); color: var(--out); }
+  .grande { font: 700 34px/1 var(--f-display); font-variant-numeric: tabular-nums; }
+  .personas { list-style: none; margin: 0; padding: 0; max-height: 340px; overflow: auto; display: grid; gap: 4px; }
+  .personas button { width: 100%; text-align: left; padding: 10px 12px; border-radius: 10px; background: var(--bg); color: var(--ink); border: 1.5px solid transparent; display: flex; justify-content: space-between; gap: 10px; font-size: 15px; }
+  .personas button[aria-pressed="true"] { border-color: var(--ink); background: var(--card); }
+  .personas small { color: var(--muted); }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; }
+  .chip.bien { background: var(--in-soft); color: var(--in); }
+  .chip.mal { background: var(--bad-soft); color: var(--bad); }
+  .chip.espera { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="marca">GEOARQ<small id="modoTxt">Control de asistencia</small></div>
+    <div class="reloj"><b id="reloj">--:--</b><span id="fechaHoy"></span></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="aviso" class="aviso" role="alert" hidden></div>
+  <div id="exito" class="exito" role="status" hidden></div>
+
+  <!-- 1. Identificación -->
+  <form id="vLogin" class="card" autocomplete="off">
+    <h1 id="loginTit">Identifíquese</h1>
+    <p class="sub" id="loginSub">Escriba su número de cédula.</p>
+    <label for="cedula">Cédula
+      <input id="cedula" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="12">
+    </label>
+    <div id="pasoPin" hidden>
+      <label for="pin">Clave
+        <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6">
+      </label>
+    </div>
+    <div id="pasoCrear" class="grupo" hidden>
+      <p class="nota">Es la primera vez que entra. <b>Cree una clave de 4 a 6 números</b> que solo usted conozca. Guárdela: la necesitará si cambia de celular.</p>
+      <label for="pin1">Nueva clave
+        <input id="pin1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6">
+      </label>
+      <label for="pin2">Repita la clave
+        <input id="pin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6">
+      </label>
+    </div>
+    <label class="check" for="recordar"><input id="recordar" type="checkbox" checked> Recordarme en este celular</label>
+    <button id="btnEntrar" class="btn" type="submit">Continuar</button>
+    <button id="btnOtraCedula" class="link" type="button" hidden>Usar otra cédula</button>
+  </form>
+
+  <!-- Cambiar clave -->
+  <form id="vClave" class="card" autocomplete="off" hidden>
+    <h1>Cambiar mi clave</h1>
+    <label for="claveActual">Clave actual
+      <input id="claveActual" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6">
+    </label>
+    <label for="claveNueva1">Nueva clave (4 a 6 números)
+      <input id="claveNueva1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6">
+    </label>
+    <label for="claveNueva2">Repita la nueva clave
+      <input id="claveNueva2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6">
+    </label>
+    <button id="btnGuardarClave" class="btn" type="submit">Guardar clave</button>
+    <button id="btnCancelarClave" class="link" type="button">Cancelar</button>
+  </form>
+
+  <!-- 2. Marcar -->
+  <section id="vPanel" class="card" hidden>
+    <div>
+      <h1 id="nombre"></h1>
+      <p class="sub" id="cargo"></p>
+    </div>
+    <span id="estado" class="estado fuera"></span>
+    <p id="notaRegistro" class="nota" hidden><b>Primera vez:</b> al marcar se le pedirá una selfie. Esa foto quedará registrada como su rostro para las próximas marcaciones. Tómela de frente, sin gorra ni gafas oscuras y con buena luz.</p>
+    <button id="btnMarcar" class="marcar ingreso" type="button">
+      <b id="marcarTxt">Ingreso</b>
+      <span id="marcarSub">Toque para iniciar la jornada</span>
+    </button>
+    <input id="camara" type="file" accept="image/*" capture="user" hidden>
+    <div class="rostro" id="rostroBox">
+      <img id="selfie" alt="Su selfie" hidden>
+      <span id="rostroTxt">Preparando la verificación facial…</span>
+    </div>
+    <div class="gps" id="gps">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+      <span id="gpsTxt">Al marcar se guarda la ubicación de su celular. Si el celular pregunta, toque <b>Permitir</b>.</span>
+    </div>
+    <button id="btnObs" class="link" type="button">Agregar una observación</button>
+    <label for="obs" id="obsBox" hidden>Observación (opcional)
+      <textarea id="obs" maxlength="300" placeholder="Ej.: salgo a comprar material, llegué tarde por lluvia…"></textarea>
+    </label>
+    <button id="btnNovedad" class="btn sec novedad-btn" type="button">Reportar incapacidad o labor fuera de obra</button>
+    <button id="btnCambiarClave" class="link" type="button">Cambiar mi clave</button>
+    <button id="btnSalir" class="link" type="button">No soy yo · cambiar de usuario</button>
+  </section>
+
+  <!-- 3. Confirmación -->
+  <section id="vOk" class="card" hidden>
+    <div class="ok-tit">
+      <div id="okIco" class="ok-ico ingreso">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      </div>
+      <div><h1 id="okTit">Ingreso registrado</h1><p class="sub" id="okNombre"></p></div>
+    </div>
+    <div class="hora-grande" id="okHora"></div>
+    <dl id="okDatos"></dl>
+    <button id="btnListo" class="btn" type="button">Listo</button>
+  </section>
+
+  <!-- Novedades -->
+  <form id="vNovedad" class="card" autocomplete="off" hidden>
+    <h1>Reportar novedad</h1>
+    <div class="opciones" role="group" aria-label="Tipo de novedad">
+      <button type="button" class="opcion" id="optIncap" aria-pressed="true"><b>Incapacidad</b><span>Adjunte la foto de la incapacidad</span></button>
+      <button type="button" class="opcion" id="optFuera" aria-pressed="false"><b>Labor fuera de obra</b><span>Adjunte un video o foto de lo que está haciendo</span></button>
+    </div>
+    <div class="fila2">
+      <label for="novDesde">Desde<input id="novDesde" type="date"></label>
+      <label for="novHasta">Hasta<input id="novHasta" type="date"></label>
+    </div>
+    <label for="novDesc" id="novDescLbl">Descripción
+      <textarea id="novDesc" maxlength="500" placeholder="Ej.: incapacidad por EPS, 3 días"></textarea>
+    </label>
+    <label for="novArchivo" id="novArchivoLbl">Foto de la incapacidad
+      <input id="novArchivo" type="file" accept="image/*">
+    </label>
+    <p class="sub" id="novNota">Tome la foto completa y legible. Se guarda junto con su reporte.</p>
+    <div id="novProgreso" class="grupo" hidden>
+      <div class="barra"><i id="novBarra"></i></div>
+      <p class="sub" id="novProgresoTxt"></p>
+    </div>
+    <button id="btnEnviarNovedad" class="btn" type="submit">Enviar reporte</button>
+    <button id="btnCancelarNovedad" class="link" type="button">Cancelar</button>
+  </form>
+
+  <!-- SST: entrada -->
+  <form id="vSstLogin" class="card" autocomplete="off" hidden>
+    <h1>Computador de obra</h1>
+    <p class="sub">Entrada del encargado de SST. Use su cédula y su clave personal.</p>
+    <label for="sstCedula">Cédula del SST<input id="sstCedula" type="tel" inputmode="numeric" maxlength="12"></label>
+    <label for="sstPin">Clave<input id="sstPin" type="password" inputmode="numeric" maxlength="6"></label>
+    <button id="btnSstEntrar" class="btn" type="submit">Abrir control de asistencia</button>
+    <p class="sub">Si aún no tiene clave, créela primero en la <a href="#" id="lnkCrearSst">página del trabajador</a> con su cédula.</p>
+  </form>
+
+  <!-- SST: cámara -->
+  <section id="vKiosco" class="kiosco" hidden>
+    <div class="grupo">
+      <div class="camara" id="camBox">
+        <video id="video" autoplay muted playsinline></video>
+        <canvas id="lienzo"></canvas>
+        <div class="msg"><b id="camTit">Encendiendo cámara…</b><span id="camSub">Permita el uso de la cámara si el navegador lo pide.</span></div>
+      </div>
+      <p class="sub">Cada trabajador se para frente a la cámara, de frente y sin gorra. La app lo reconoce y marca su ingreso o su salida.</p>
+    </div>
+    <div class="lado">
+      <div class="card">
+        <div class="dato"><span>SST</span><span id="kSst"></span></div>
+        <div class="dato"><span>Ubicación del PC</span><span id="kUbic"><span class="chip espera">Buscando…</span></span></div>
+        <div class="dato"><span>Reconocimiento</span><span id="kModelo"><span class="chip espera">Cargando…</span></span></div>
+        <div class="dato"><span>Rostros registrados</span><span id="kRostros">–</span></div>
+      </div>
+      <div class="card">
+        <div class="dato"><span>En jornada ahora</span><span class="grande" id="kDentro">0</span></div>
+        <h2 class="sub" style="margin:0">Marcaciones de hoy</h2>
+        <ul class="lista" id="kLista"><li><span></span><span class="sub">Todavía no hay marcaciones.</span><span></span></li></ul>
+      </div>
+      <button id="btnRegistrar" class="btn sec" type="button">Registrar rostro de un trabajador</button>
+      <button id="btnActualizar" class="link" type="button">Actualizar lista de personal</button>
+      <button id="btnSstSalir" class="link" type="button">Cerrar sesión del SST</button>
+    </div>
+  </section>
+
+  <!-- SST: registrar rostro -->
+  <section id="vRegistrar" class="card" hidden>
+    <h1>Registrar rostro</h1>
+    <p class="sub">Busque al trabajador, pídale que se pare frente a la cámara y toque <b>Capturar</b>. Confirme que la persona es quien dice ser.</p>
+    <input id="buscar" type="search" placeholder="Buscar por nombre o cédula" aria-label="Buscar trabajador">
+    <ul class="personas" id="listaPersonas"></ul>
+    <button id="btnCapturar" class="btn" type="button" disabled>Capturar rostro</button>
+    <button id="btnVolverKiosco" class="link" type="button">Volver a la cámara</button>
+  </section>
+
+  <p class="pie" id="pie">La hora que se guarda es la oficial de Colombia, no la del celular.</p>
+  <p class="pie"><a href="#sst" id="lnkModo">Computador de obra (SST)</a></p>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const ALMACEN = 'geoarq_asistencia_usuario';
+  let usuario = null;   // { cedula, pin }
+  let estado = null;    // respuesta de consultarEstado
+
+  /* ---------- reloj ---------- */
+  function tic() {
+    const d = new Date();
+    $('reloj').textContent = d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Bogota' });
+    const f = d.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Bogota' });
+    $('fechaHoy').textContent = f.charAt(0).toUpperCase() + f.slice(1);
+  }
+  tic(); setInterval(tic, 1000 * 15);
+
+  /* ---------- utilidades ---------- */
+  // Dirección del servidor (Apps Script de la hoja "Asistencia Geoarq")
+  const API = 'https://script.google.com/macros/s/AKfycbz7OVRRYPCGPzwu-v7ycoDGVq-4BJoKJkD2M5RC3R4MvPx_UOLuvGcYcqddBfVlJ-mc/exec';
+  async function api(accion, datos) {
+    let r;
+    try {
+      r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ accion }, datos || {})), redirect: 'follow' });
+    } catch (e) { throw new Error('Sin conexión. Revise internet e intente de nuevo.'); }
+    let j;
+    try { j = await r.json(); } catch (e) { throw new Error('El servidor no respondió bien. Intente de nuevo en un momento.'); }
+    if (!j.ok) throw new Error(limpiar(j.error));
+    return j.datos;
+  }
+  // Compatibilidad con las llamadas anteriores
+  function servidor(fn, ...a) {
+    const m = {
+      consultarEstado: () => ({ cedula: a[0], pin: a[1] }),
+      verificarCedula: () => ({ cedula: a[0] }),
+      crearClave: () => ({ cedula: a[0], pin: a[1] }),
+      cambiarClave: () => ({ cedula: a[0], actual: a[1], nueva: a[2] }),
+      registrarMarcacion: () => a[0]
+    };
+    return api(fn, m[fn] ? m[fn]() : a[0]);
+  }
+  function limpiar(m) { return String(m || 'Error de conexión. Revise los datos móviles e intente de nuevo.').replace(/^Error:\s*/, '').replace(/^Exception:\s*/, ''); }
+  function aviso(msg) { const a = $('aviso'); a.textContent = msg || ''; a.hidden = !msg; if (msg) window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  function vista(id) { ['vLogin', 'vPanel', 'vOk', 'vClave', 'vNovedad', 'vSstLogin', 'vKiosco', 'vRegistrar'].forEach((v) => { $(v).hidden = v !== id; }); }
+  function guardar(u) { try { localStorage.setItem(ALMACEN, JSON.stringify(u)); } catch (e) {} }
+  function leer() { try { return JSON.parse(localStorage.getItem(ALMACEN) || 'null'); } catch (e) { return null; } }
+  function borrar() { try { localStorage.removeItem(ALMACEN); } catch (e) {} }
+  function fechaBonita(f) {
+    if (!f) return '';
+    if (estado && f === estado.hoy) return 'hoy';
+    const p = f.split('-'); return p.length === 3 ? p[2] + '/' + p[1] : f;
+  }
+  function hhmm(h) { return String(h || '').slice(0, 5); }
+
+  /* ---------- identificación ---------- */
+  let paso = 'cedula';   // cedula | pin | crear
+
+  function exito(msg) { const x = $('exito'); x.textContent = msg || ''; x.hidden = !msg; }
+
+  function irPaso(p) {
+    paso = p;
+    $('pasoPin').hidden = p !== 'pin';
+    $('pasoCrear').hidden = p !== 'crear';
+    $('cedula').readOnly = p !== 'cedula';
+    $('btnOtraCedula').hidden = p === 'cedula';
+    $('loginTit').textContent = p === 'crear' ? 'Cree su clave' : 'Identifíquese';
+    $('loginSub').textContent = p === 'cedula' ? 'Escriba su número de cédula.' : p === 'pin' ? 'Escriba su clave.' : 'Esto se hace solo una vez.';
+    $('btnEntrar').textContent = p === 'cedula' ? 'Continuar' : p === 'pin' ? 'Entrar' : 'Crear clave y entrar';
+    $('pin').value = ''; $('pin1').value = ''; $('pin2').value = '';
+    vista('vLogin');
+    setTimeout(() => { const el = p === 'pin' ? $('pin') : p === 'crear' ? $('pin1') : $('cedula'); try { el.focus(); } catch (e) {} }, 50);
+  }
+
+  function claveDebil(p) {
+    if (!/^\d{4,6}$/.test(p)) return 'La clave debe tener de 4 a 6 números.';
+    return '';
+  }
+
+  function listo(cedula, pin, recordar, est) {
+    estado = est;
+    usuario = { cedula, pin };
+    if (recordar) guardar(usuario); else borrar();
+    pintarPanel();
+    vista('vPanel');
+  }
+
+  async function entrar(cedula, pin, recordar) {
+    aviso(''); exito('');
+    $('btnEntrar').disabled = true; $('btnEntrar').textContent = 'Verificando…';
+    try {
+      listo(cedula, pin, recordar, await servidor('consultarEstado', cedula, pin));
+    } catch (e) {
+      if (/^SIN_CLAVE/.test(e.message)) { borrar(); $('cedula').value = cedula; irPaso('crear'); aviso('La oficina restableció su clave. Cree una nueva.'); }
+      else { aviso(e.message); $('cedula').value = cedula; irPaso('pin'); }
+    } finally {
+      $('btnEntrar').disabled = false;
+      if (!$('vLogin').hidden) irPasoTexto();
+    }
+  }
+  function irPasoTexto() { $('btnEntrar').textContent = paso === 'cedula' ? 'Continuar' : paso === 'pin' ? 'Entrar' : 'Crear clave y entrar'; }
+
+  $('vLogin').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    aviso(''); exito('');
+    const c = $('cedula').value.replace(/\D/g, '');
+    if (!c) { aviso('Escriba su número de cédula.'); return; }
+    if (paso === 'cedula') {
+      $('btnEntrar').disabled = true; $('btnEntrar').textContent = 'Verificando…';
+      try {
+        const r = await servidor('verificarCedula', c);
+        $('cedula').value = c;
+        irPaso(r.crear ? 'crear' : 'pin');
+      } catch (e) { aviso(e.message); irPasoTexto(); }
+      finally { $('btnEntrar').disabled = false; }
+      return;
+    }
+    if (paso === 'pin') {
+      const p = $('pin').value.trim();
+      if (!p) { aviso('Escriba su clave.'); return; }
+      entrar(c, p, $('recordar').checked);
+      return;
+    }
+    // crear
+    const p1 = $('pin1').value.trim(), p2 = $('pin2').value.trim();
+    const err = claveDebil(p1);
+    if (err) { aviso(err); return; }
+    if (p1 !== p2) { aviso('Las dos claves no son iguales. Escríbalas de nuevo.'); $('pin2').value = ''; return; }
+    $('btnEntrar').disabled = true; $('btnEntrar').textContent = 'Guardando…';
+    try {
+      listo(c, p1, $('recordar').checked, await servidor('crearClave', c, p1));
+      exito('Clave creada. Recuérdela: la necesitará si cambia de celular.');
+    } catch (e) { aviso(e.message); irPasoTexto(); }
+    finally { $('btnEntrar').disabled = false; }
+  });
+
+  $('btnOtraCedula').addEventListener('click', () => { aviso(''); $('cedula').value = ''; irPaso('cedula'); });
+
+  $('btnSalir').addEventListener('click', () => {
+    borrar(); usuario = null; estado = null;
+    $('cedula').value = '';
+    aviso(''); exito(''); irPaso('cedula');
+  });
+
+  /* ---------- cambiar clave ---------- */
+  $('btnCambiarClave').addEventListener('click', () => {
+    aviso(''); exito('');
+    ['claveActual', 'claveNueva1', 'claveNueva2'].forEach((id) => { $(id).value = ''; });
+    vista('vClave');
+  });
+  $('btnCancelarClave').addEventListener('click', () => { aviso(''); vista('vPanel'); });
+  $('vClave').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    aviso('');
+    const act = $('claveActual').value.trim(), n1 = $('claveNueva1').value.trim(), n2 = $('claveNueva2').value.trim();
+    if (!act) { aviso('Escriba su clave actual.'); return; }
+    const err = claveDebil(n1);
+    if (err) { aviso(err); return; }
+    if (n1 !== n2) { aviso('Las dos claves nuevas no son iguales.'); return; }
+    const b = $('btnGuardarClave'); b.disabled = true; b.textContent = 'Guardando…';
+    try {
+      await servidor('cambiarClave', usuario.cedula, act, n1);
+      usuario.pin = n1;
+      if (leer()) guardar(usuario);
+      vista('vPanel');
+      exito('Su clave quedó cambiada.');
+    } catch (e) { aviso(e.message); }
+    finally { b.disabled = false; b.textContent = 'Guardar clave'; }
+  });
+
+  function pintarPanel() {
+    $('nombre').textContent = estado.nombre;
+    $('cargo').textContent = estado.cargo || '';
+    const u = estado.ultimo;
+    const e = $('estado'), b = $('btnMarcar');
+    if (estado.enJornada) {
+      e.className = 'estado dentro';
+      e.textContent = 'En jornada desde ' + hhmm(u.hora) + (u.fecha !== estado.hoy ? ' del ' + fechaBonita(u.fecha) : '') + (u.obra ? ' · ' + u.obra : '');
+      b.className = 'marcar salida'; $('marcarTxt').textContent = 'Salida'; $('marcarSub').textContent = 'Toque para terminar la jornada';
+      if (u.fecha !== estado.hoy) {
+        e.textContent += ' (no marcó salida)';
+        $('marcarSub').textContent = 'Toque para marcar la salida, o avise a la oficina';
+      }
+    } else {
+      e.className = 'estado fuera';
+      e.textContent = u ? 'Última salida: ' + fechaBonita(u.fecha) + ' a las ' + hhmm(u.hora) : 'Sin registros todavía';
+      b.className = 'marcar ingreso'; $('marcarTxt').textContent = 'Ingreso'; $('marcarSub').textContent = 'Toque para iniciar la jornada';
+    }
+    $('notaRegistro').hidden = !!estado.tieneRostro;
+    $('marcarSub').textContent = $('marcarSub').textContent.replace('Toque para ', 'Toque para tomarse la selfie y ');
+    $('obs').value = ''; $('obsBox').hidden = true; $('btnObs').hidden = false;
+    $('selfie').hidden = true;
+    gpsTexto(null);
+    rostroEstado();
+  }
+
+  /* ---------- verificación facial ---------- */
+  const FACE_JS = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js';
+  const FACE_MODELOS = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/';
+  let modelosListos = false, modelosError = false;
+  const modelos = new Promise((ok, mal) => {
+    const sc = document.createElement('script');
+    sc.src = FACE_JS; sc.async = true;
+    sc.onload = async () => {
+      try {
+        await faceapi.tf.ready();
+        await Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri(FACE_MODELOS),
+          faceapi.nets.faceLandmark68Net.loadFromUri(FACE_MODELOS),
+          faceapi.nets.faceRecognitionNet.loadFromUri(FACE_MODELOS)
+        ]);
+        modelosListos = true; rostroEstado(); ok();
+      } catch (e) { modelosError = true; rostroEstado(); mal(e); }
+    };
+    sc.onerror = () => { modelosError = true; rostroEstado(); mal(new Error('sin conexión')); };
+    document.head.appendChild(sc);
+  });
+  modelos.catch(() => {});
+
+  function rostroEstado(msg) {
+    $('rostroTxt').textContent = msg || (modelosError
+      ? 'No se pudo cargar la verificación facial. Revise los datos móviles y recargue la página.'
+      : modelosListos ? 'Verificación facial lista.' : 'Preparando la verificación facial… (la primera vez puede tardar un minuto)');
+  }
+
+  // Abre la cámara frontal y devuelve el archivo de la foto.
+  function tomarSelfie() {
+    return new Promise((ok, mal) => {
+      const inp = $('camara');
+      inp.value = '';
+      const alCambiar = () => { inp.removeEventListener('change', alCambiar); inp.files && inp.files[0] ? ok(inp.files[0]) : mal(new Error('No se tomó la foto.')); };
+      inp.addEventListener('change', alCambiar);
+      inp.click();
+    });
+  }
+
+  function cargarImagen(archivo) {
+    return new Promise((ok, mal) => {
+      const url = URL.createObjectURL(archivo);
+      const img = new Image();
+      img.onload = () => {
+        const max = 640, k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); ok(c);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); mal(new Error('No se pudo leer la foto. Intente de nuevo.')); };
+      img.src = url;
+    });
+  }
+
+  async function leerRostro(canvas) {
+    if (modelosError) throw new Error('No se pudo cargar la verificación facial. Revise los datos móviles y recargue la página.');
+    if (!modelosListos) rostroEstado('Terminando de preparar la verificación facial…');
+    await modelos;
+    rostroEstado('Analizando el rostro…');
+    const caras = await faceapi
+      .detectAllFaces(canvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 }))
+      .withFaceLandmarks()
+      .withFaceDescriptors();
+    if (!caras.length) throw new Error('No se ve ningún rostro en la foto. Tómese la selfie de frente, con la cara completa y buena luz.');
+    if (caras.length > 1) throw new Error('Aparece más de una persona en la foto. Tómese la selfie solo.');
+    return Array.from(caras[0].descriptor, (x) => Math.round(x * 100000) / 100000);
+  }
+
+  $('btnObs').addEventListener('click', () => { $('obsBox').hidden = false; $('btnObs').hidden = true; $('obs').focus(); });
+
+  /* ---------- ubicación ---------- */
+  function gpsTexto(msg, cargando) {
+    const g = $('gps');
+    g.querySelector('.spin') && g.querySelector('.spin').remove();
+    g.querySelector('svg').style.display = cargando ? 'none' : '';
+    if (cargando) { const s = document.createElement('span'); s.className = 'spin'; g.prepend(s); }
+    if (msg) $('gpsTxt').textContent = msg;
+    else $('gpsTxt').innerHTML = 'Al marcar se guarda la ubicación de su celular. Si el celular pregunta, toque <b>Permitir</b>.';
+  }
+
+  // Espera hasta 12 s por una lectura con precisión de 50 m o mejor; si no, usa la mejor obtenida.
+  function ubicar() {
+    return new Promise((ok, mal) => {
+      if (!('geolocation' in navigator)) { mal(new Error('Este navegador no permite leer la ubicación. Abra el enlace en Chrome o Safari.')); return; }
+      let mejor = null, listo = false;
+      const fin = (fnc, val) => { if (listo) return; listo = true; navigator.geolocation.clearWatch(w); clearTimeout(t1); clearTimeout(t2); fnc(val); };
+      const w = navigator.geolocation.watchPosition((p) => {
+        if (!mejor || p.coords.accuracy < mejor.coords.accuracy) mejor = p;
+        gpsTexto('Ubicando… precisión ' + Math.round(mejor.coords.accuracy) + ' m', true);
+        if (p.coords.accuracy <= 50) fin(ok, mejor);
+      }, (err) => {
+        if (mejor) { fin(ok, mejor); return; }
+        const m = err.code === 1
+          ? 'El celular no dio permiso de ubicación. Toque el candado (o "Aa") junto a la dirección web, permita "Ubicación" y recargue la página.'
+          : err.code === 3 ? 'El GPS tardó demasiado. Salga a un lugar abierto, verifique que la ubicación del celular esté encendida e intente de nuevo.'
+          : 'No se pudo obtener la ubicación. Encienda la ubicación (GPS) del celular e intente de nuevo.';
+        fin(mal, new Error(m));
+      }, { enableHighAccuracy: true, maximumAge: 0, timeout: 25000 });
+      const t1 = setTimeout(() => { if (mejor) fin(ok, mejor); }, 12000);
+      const t2 = setTimeout(() => fin(mal, new Error('El GPS tardó demasiado. Salga a un lugar abierto, verifique que la ubicación del celular esté encendida e intente de nuevo.')), 30000);
+    });
+  }
+
+  /* ---------- marcar ---------- */
+  $('btnMarcar').addEventListener('click', async () => {
+    if (!usuario || !estado) return;
+    const tipo = estado.enJornada ? 'SALIDA' : 'INGRESO';
+    const b = $('btnMarcar');
+    aviso(''); exito(''); b.disabled = true;
+    try {
+      const archivo = await tomarSelfie();
+      const lienzo = await cargarImagen(archivo);
+      $('selfie').src = lienzo.toDataURL('image/jpeg', 0.6); $('selfie').hidden = false;
+      const rostro = await leerRostro(lienzo);
+      rostroEstado('Rostro detectado.');
+      const foto = lienzo.toDataURL('image/jpeg', 0.75);
+      gpsTexto('Obteniendo ubicación…', true);
+      const p = await ubicar();
+      gpsTexto('Guardando ' + tipo.toLowerCase() + '…', true);
+      const r = await servidor('registrarMarcacion', {
+        cedula: usuario.cedula, pin: usuario.pin, tipo,
+        lat: p.coords.latitude, lng: p.coords.longitude, precision: p.coords.accuracy,
+        observacion: $('obs').value, dispositivo: navigator.userAgent,
+        rostro, foto
+      });
+      mostrarOk(r);
+    } catch (e) {
+      gpsTexto(null);
+      rostroEstado();
+      aviso(e.message);
+      // Si el estado cambió (p. ej. marcó desde otro celular), lo refrescamos.
+      try { estado = await servidor('consultarEstado', usuario.cedula, usuario.pin); pintarPanel(); } catch (x) {}
+    } finally {
+      b.disabled = false;
+    }
+  });
+
+  function fila(dl, k, v, html) {
+    const dt = document.createElement('dt'); dt.textContent = k;
+    const dd = document.createElement('dd');
+    if (html) dd.appendChild(v); else dd.textContent = v;
+    dl.append(dt, dd);
+  }
+
+  function mostrarOk(r) {
+    const ing = r.tipo === 'INGRESO';
+    $('okIco').className = 'ok-ico ' + (ing ? 'ingreso' : 'salida');
+    $('okTit').textContent = ing ? 'Ingreso registrado' : 'Salida registrada';
+    $('okNombre').textContent = r.nombre;
+    $('okHora').textContent = r.hora;
+    const dl = $('okDatos'); dl.innerHTML = '';
+    if (!ing && r.ingresoHora) fila(dl, 'Ingresó a las', hhmm(r.ingresoHora));
+    if (!ing && r.horas !== '' && r.horas != null) fila(dl, 'Horas trabajadas', String(r.horas).replace('.', ','));
+    const o = document.createElement('span');
+    o.textContent = r.obra;
+    if (r.dentro) { const pl = document.createElement('span'); pl.className = 'pill ' + (r.dentro === 'SI' ? 'si' : 'no'); pl.textContent = r.dentro === 'SI' ? 'En la obra' : 'A ' + r.distancia + ' m'; o.appendChild(pl); }
+    fila(dl, 'Obra', o, true);
+    if (r.precision !== '') fila(dl, 'Precisión GPS', '± ' + r.precision + ' m');
+    fila(dl, 'Rostro', r.verificacion === 'REGISTRO INICIAL' ? 'Registrado por primera vez' : 'Verificado');
+    const a = document.createElement('a'); a.href = r.mapa; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Ver en el mapa';
+    fila(dl, 'Ubicación', a, true);
+    vista('vOk');
+    window.scrollTo({ top: 0 });
+  }
+
+  $('btnListo').addEventListener('click', () => { exito(''); entrar(usuario.cedula, usuario.pin, !!leer()); });
+
+/* ---------- novedades (incapacidad / labor fuera de obra) ---------- */
+  let novTipo = 'INCAPACIDAD';
+  function hoyISO() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }); }
+  function elegirNovedad(t) {
+    novTipo = t;
+    const inc = t === 'INCAPACIDAD';
+    $('optIncap').setAttribute('aria-pressed', String(inc));
+    $('optFuera').setAttribute('aria-pressed', String(!inc));
+    $('novArchivoLbl').firstChild.textContent = inc ? 'Foto de la incapacidad' : 'Video o foto de la labor';
+    $('novArchivo').accept = inc ? 'image/*' : 'video/*,image/*';
+    $('novDesc').placeholder = inc ? 'Ej.: incapacidad por EPS, 3 días' : 'Ej.: compra de materiales en Ferretería X, Apartadó';
+    $('novNota').textContent = inc
+      ? 'Tome la foto completa y legible de la incapacidad.'
+      : 'Grabe un video corto (menos de 1 minuto) mostrando lo que está haciendo y dónde. También se guarda la ubicación de su celular.';
+  }
+  $('optIncap').addEventListener('click', () => elegirNovedad('INCAPACIDAD'));
+  $('optFuera').addEventListener('click', () => elegirNovedad('LABOR FUERA DE OBRA'));
+  $('btnNovedad').addEventListener('click', () => {
+    aviso(''); exito('');
+    $('novDesde').value = hoyISO(); $('novHasta').value = hoyISO();
+    $('novDesc').value = ''; $('novArchivo').value = '';
+    $('novProgreso').hidden = true; elegirNovedad('INCAPACIDAD');
+    vista('vNovedad'); window.scrollTo({ top: 0 });
+  });
+  $('btnCancelarNovedad').addEventListener('click', () => { aviso(''); vista('vPanel'); });
+
+  function aBase64(blob) {
+    return new Promise((ok, mal) => {
+      const fr = new FileReader();
+      fr.onload = () => ok(String(fr.result).split(',')[1] || '');
+      fr.onerror = () => mal(new Error('No se pudo leer el archivo.'));
+      fr.readAsDataURL(blob);
+    });
+  }
+  async function comprimirFoto(archivo) {
+    try {
+      const url = URL.createObjectURL(archivo);
+      const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = url; });
+      const max = 1800, k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const b = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82));
+      return b ? new File([b], 'soporte.jpg', { type: 'image/jpeg' }) : archivo;
+    } catch (e) { return archivo; }
+  }
+  const PARTE = 2 * 1024 * 1024; // 2 MB (múltiplo de 256 KB, lo exige Google Drive)
+  async function subirArchivo(archivo, alAvanzar) {
+    const ini = await api('iniciarSubida', { cedula: usuario.cedula, pin: usuario.pin, nombre: archivo.name || 'soporte', mime: archivo.type || 'application/octet-stream', tamano: archivo.size });
+    let id = null;
+    for (let desde = 0; desde < archivo.size; desde += PARTE) {
+      const trozo = archivo.slice(desde, Math.min(archivo.size, desde + PARTE));
+      let r, intento = 0;
+      while (true) {
+        try { r = await api('subirParte', { subida: ini.subida, desde, datos: await aBase64(trozo) }); break; }
+        catch (e) { if (++intento >= 3) throw e; await new Promise((ok) => setTimeout(ok, 1500 * intento)); }
+      }
+      alAvanzar(Math.min(1, (desde + trozo.size) / archivo.size));
+      if (r.listo) id = r.archivo;
+    }
+    if (!id) throw new Error('El archivo no terminó de subir. Intente de nuevo.');
+    return id;
+  }
+
+  $('vNovedad').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    aviso('');
+    const desde = $('novDesde').value, hasta = $('novHasta').value || desde;
+    if (!desde) { aviso('Escriba la fecha de inicio.'); return; }
+    if (hasta < desde) { aviso('La fecha "Hasta" no puede ser antes de "Desde".'); return; }
+    let archivo = $('novArchivo').files && $('novArchivo').files[0];
+    if (!archivo) { aviso(novTipo === 'INCAPACIDAD' ? 'Adjunte la foto de la incapacidad.' : 'Adjunte el video o la foto de la labor.'); return; }
+    if (novTipo === 'INCAPACIDAD' && !/^image\//.test(archivo.type)) { aviso('Para la incapacidad adjunte una foto.'); return; }
+    if (archivo.size > 200 * 1024 * 1024) { aviso('El archivo es muy grande (máximo 200 MB). Grabe un video más corto.'); return; }
+    const b = $('btnEnviarNovedad'); b.disabled = true;
+    $('novProgreso').hidden = false; $('novBarra').style.width = '0';
+    try {
+      let lat = '', lng = '';
+      $('novProgresoTxt').textContent = 'Obteniendo ubicación…';
+      try { const p = await ubicar(); lat = p.coords.latitude; lng = p.coords.longitude; }
+      catch (e) { if (novTipo !== 'INCAPACIDAD') throw e; }
+      gpsTexto(null);
+      if (/^image\//.test(archivo.type)) archivo = await comprimirFoto(archivo);
+      const mb = (archivo.size / 1048576).toFixed(1);
+      $('novProgresoTxt').textContent = 'Subiendo archivo (' + mb + ' MB)…';
+      const id = await subirArchivo(archivo, (f) => {
+        $('novBarra').style.width = Math.round(f * 100) + '%';
+        $('novProgresoTxt').textContent = 'Subiendo archivo… ' + Math.round(f * 100) + '% de ' + mb + ' MB';
+      });
+      $('novProgresoTxt').textContent = 'Guardando reporte…';
+      const r = await api('reportarNovedad', { cedula: usuario.cedula, pin: usuario.pin, tipo: novTipo, desde, hasta, descripcion: $('novDesc').value, lat, lng, archivo: id });
+      vista('vPanel');
+      exito((r.tipo === 'INCAPACIDAD' ? 'Incapacidad reportada' : 'Labor fuera de obra reportada') + ' (' + r.dias + (r.dias === 1 ? ' día' : ' días') + '). La oficina la revisará.');
+      window.scrollTo({ top: 0 });
+    } catch (e) {
+      aviso(e.message);
+    } finally {
+      b.disabled = false; $('novProgreso').hidden = true;
+    }
+  });
+
+  /* ---------- computador de obra (SST) ---------- */
+  const SESION_SST = 'geoarq_asistencia_sst';
+  let sst = null;            // { token, nombre }
+  let personal = [];         // [{cedula, nombre, cargo, rostro, dentroDesde}]
+  let ubicPC = null;         // { lat, lng, acc }
+  let flujo = null, analizando = false, pausaHasta = 0, racha = { cedula: '', n: 0 }, desconocido = 0;
+  const recientes = {};      // cédula -> hora de la última marcación desde este PC
+  const UMBRAL_PC = 0.5;
+
+  function leerSST() { try { return JSON.parse(localStorage.getItem(SESION_SST) || 'null'); } catch (e) { return null; } }
+  function guardarSST(v) { try { v ? localStorage.setItem(SESION_SST, JSON.stringify(v)) : localStorage.removeItem(SESION_SST); } catch (e) {} }
+
+  function modoSST(activo) {
+    document.body.classList.toggle('sst', activo);
+    $('modoTxt').textContent = activo ? 'Computador de obra · SST' : 'Control de asistencia';
+    $('lnkModo').textContent = activo ? 'Página del trabajador' : 'Computador de obra (SST)';
+    $('lnkModo').href = activo ? '#' : '#sst';
+    $('pie').textContent = activo ? 'La hora que se guarda es la oficial de Colombia, no la del computador.' : 'La hora que se guarda es la oficial de Colombia, no la del celular.';
+  }
+
+  function chip(el, clase, txt) { el.innerHTML = ''; const c = document.createElement('span'); c.className = 'chip ' + clase; c.textContent = txt; el.appendChild(c); }
+
+  function camMsg(tit, sub, clase) {
+    $('camTit').textContent = tit; $('camSub').textContent = sub || '';
+    $('camBox').className = 'camara' + (clase ? ' ' + clase : '');
+  }
+
+  $('vSstLogin').addEventListener('submit', async (ev) => {
+    ev.preventDefault(); aviso('');
+    const c = $('sstCedula').value.replace(/\D/g, ''), p = $('sstPin').value.trim();
+    if (!c || !p) { aviso('Escriba la cédula y la clave del SST.'); return; }
+    const b = $('btnSstEntrar'); b.disabled = true; b.textContent = 'Verificando…';
+    try {
+      const r = await api('iniciarSesionSST', { cedula: c, pin: p });
+      sst = { token: r.token, nombre: r.nombre }; guardarSST(sst);
+      personal = r.personal; $('sstPin').value = '';
+      abrirKiosco();
+    } catch (e) {
+      aviso(/^SIN_CLAVE/.test(e.message) ? 'Esta cédula todavía no tiene clave. Créela primero en la página del trabajador.' : e.message);
+    } finally { b.disabled = false; b.textContent = 'Abrir control de asistencia'; }
+  });
+  $('lnkCrearSst').addEventListener('click', (ev) => { ev.preventDefault(); location.hash = ''; });
+
+  function contarDentro() { $('kDentro').textContent = personal.filter((x) => x.dentroDesde).length; }
+  function pintarPersonal() {
+    const con = personal.filter((x) => x.rostro).length;
+    $('kRostros').textContent = con + ' de ' + personal.length;
+    contarDentro();
+  }
+
+  async function refrescarMarcas() {
+    try {
+      const l = await api('marcasHoySST', { token: sst.token });
+      const ul = $('kLista'); ul.innerHTML = '';
+      if (!l.length) { const li = document.createElement('li'); li.innerHTML = '<span></span><span class="sub">Todavía no hay marcaciones.</span><span></span>'; ul.appendChild(li); return; }
+      l.forEach((m) => {
+        const li = document.createElement('li');
+        const t = document.createElement('time'); t.textContent = hhmm(m.hora);
+        const n = document.createElement('span'); n.textContent = m.nombre;
+        const g = document.createElement('span'); g.className = 'tag ' + m.tipo; g.textContent = m.tipo === 'INGRESO' ? 'Ingreso' : 'Salida';
+        li.append(t, n, g); ul.appendChild(li);
+      });
+    } catch (e) { if (/^SESION/.test(e.message)) cerrarSST(e.message.replace(/^SESION:\s*/, '')); }
+  }
+
+  function vigilarUbicacion() {
+    if (!('geolocation' in navigator)) { chip($('kUbic'), 'mal', 'No disponible'); return; }
+    navigator.geolocation.watchPosition((p) => {
+      ubicPC = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
+      chip($('kUbic'), p.coords.accuracy <= 500 ? 'bien' : 'espera', 'Lista · ± ' + (p.coords.accuracy >= 1000 ? (p.coords.accuracy / 1000).toFixed(1) + ' km' : Math.round(p.coords.accuracy) + ' m'));
+    }, (err) => {
+      chip($('kUbic'), 'mal', err.code === 1 ? 'Sin permiso: actívela en el candado del navegador' : 'No se pudo obtener');
+    }, { enableHighAccuracy: true, maximumAge: 120000, timeout: 30000 });
+  }
+
+  async function encenderCamara() {
+    if (flujo) return;
+    try {
+      flujo = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false });
+      $('video').srcObject = flujo;
+      await $('video').play().catch(() => {});
+    } catch (e) {
+      camMsg('No se pudo encender la cámara', e && e.name === 'NotAllowedError'
+        ? 'El navegador bloqueó la cámara. Toque el candado junto a la dirección, permita "Cámara" y recargue la página.'
+        : 'Revise que el computador tenga cámara y que ninguna otra aplicación la esté usando.', 'error');
+      throw e;
+    }
+  }
+
+  async function abrirKiosco() {
+    vista('vKiosco'); aviso('');
+    $('kSst').textContent = sst.nombre;
+    pintarPersonal(); refrescarMarcas(); vigilarUbicacion();
+    try { await encenderCamara(); } catch (e) { return; }
+    camMsg('Preparando reconocimiento…', 'La primera vez puede tardar un minuto.');
+    try { await modelos; chip($('kModelo'), 'bien', 'Listo'); } catch (e) {
+      chip($('kModelo'), 'mal', 'No cargó'); camMsg('No cargó el reconocimiento facial', 'Revise internet y recargue la página.', 'error'); return;
+    }
+    if (!personal.some((x) => x.rostro)) camMsg('No hay rostros registrados', 'Use "Registrar rostro de un trabajador" para empezar.');
+    else camMsg('Acérquese a la cámara', 'Mire de frente, sin gorra ni gafas oscuras.');
+    bucle();
+  }
+
+  function dibujarCaja(det) {
+    const v = $('video'), c = $('lienzo');
+    const w = c.clientWidth, h = c.clientHeight;
+    if (c.width !== w) c.width = w; if (c.height !== h) c.height = h;
+    const ctx = c.getContext('2d'); ctx.clearRect(0, 0, w, h);
+    if (!det || !v.videoWidth) return;
+    const k = Math.max(w / v.videoWidth, h / v.videoHeight);
+    const ox = (w - v.videoWidth * k) / 2, oy = (h - v.videoHeight * k) / 2;
+    const b = det.detection.box;
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3;
+    ctx.strokeRect(ox + b.x * k, oy + b.y * k, b.width * k, b.height * k);
+  }
+
+  function mejorCoincidencia(desc) {
+    let a = { d: 9 }, b = { d: 9 };
+    personal.forEach((p) => {
+      if (!p.rostro) return;
+      let s = 0; for (let i = 0; i < 128; i++) { const x = desc[i] - p.rostro[i]; s += x * x; }
+      const d = Math.sqrt(s);
+      if (d < a.d) { b = a; a = { d, p }; } else if (d < b.d) b = { d, p };
+    });
+    return { mejor: a, segundo: b };
+  }
+
+  function fotoDelVideo() {
+    const v = $('video'); const c = document.createElement('canvas');
+    const k = Math.min(1, 640 / v.videoWidth);
+    c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.75);
+  }
+
+  async function bucle() {
+    if ($('vKiosco').hidden || !flujo) { analizando = false; return; }
+    analizando = true;
+    try {
+      if (Date.now() >= pausaHasta && $('video').videoWidth) {
+        const det = await faceapi.detectSingleFace($('video'), new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.45 }))
+          .withFaceLandmarks().withFaceDescriptor();
+        dibujarCaja(det);
+        if (!det) {
+          racha = { cedula: '', n: 0 };
+          if (Date.now() >= pausaHasta + 300) camMsg('Acérquese a la cámara', 'Mire de frente, sin gorra ni gafas oscuras.');
+        } else if (det.detection.box.width < $('video').videoWidth * 0.06) {
+          camMsg('Acérquese un poco más', 'La cara debe verse más grande.');
+        } else {
+          const { mejor, segundo } = mejorCoincidencia(det.descriptor);
+          const claro = mejor.p && mejor.d < UMBRAL_PC && (segundo.d - mejor.d > 0.06);
+          if (claro) {
+            desconocido = 0;
+            racha = racha.cedula === mejor.p.cedula ? { cedula: mejor.p.cedula, n: racha.n + 1 } : { cedula: mejor.p.cedula, n: 1 };
+            if (racha.n < 2) camMsg(mejor.p.nombre, 'Quieto un momento…');
+            else if (recientes[mejor.p.cedula] && Date.now() - recientes[mejor.p.cedula] < 60000) {
+              camMsg(mejor.p.nombre, 'Ya quedó marcado hace un momento.', '');
+              pausaHasta = Date.now() + 2500;
+            } else {
+              await marcarPersona(mejor.p, det.descriptor);
+            }
+          } else {
+            racha = { cedula: '', n: 0 };
+            if (++desconocido >= 3) camMsg('Rostro no reconocido', 'Si es nuevo, el SST debe registrarlo. Si ya está registrado, mire de frente y con buena luz.', 'error');
+          }
+        }
+      }
+    } catch (e) { console.warn(e); }
+    setTimeout(bucle, 350);
+  }
+
+  async function marcarPersona(p, descriptor) {
+    pausaHasta = Date.now() + 60000;
+    camMsg(p.nombre, 'Guardando…');
+    try {
+      const r = await api('marcarDesdePC', {
+        token: sst.token, cedula: p.cedula,
+        rostro: Array.from(descriptor, (x) => Math.round(x * 100000) / 100000),
+        foto: fotoDelVideo(),
+        lat: ubicPC ? ubicPC.lat : '', lng: ubicPC ? ubicPC.lng : '', precision: ubicPC ? ubicPC.acc : '',
+        dispositivo: 'PC SST · ' + navigator.userAgent
+      });
+      recientes[p.cedula] = Date.now();
+      p.dentroDesde = r.tipo === 'INGRESO' ? r.hora : '';
+      contarDentro();
+      const ing = r.tipo === 'INGRESO';
+      camMsg((ing ? 'Ingreso · ' : 'Salida · ') + hhmm(r.hora), r.nombre + (!ing && r.horas ? ' · ' + String(r.horas).replace('.', ',') + ' h trabajadas' : ''), ing ? 'ok-ingreso' : 'ok-salida');
+      refrescarMarcas();
+    } catch (e) {
+      if (/^SESION/.test(e.message)) { cerrarSST(e.message.replace(/^SESION:\s*/, '')); return; }
+      camMsg('No se marcó', e.message, 'error');
+      recientes[p.cedula] = Date.now();
+    }
+    racha = { cedula: '', n: 0 };
+    pausaHasta = Date.now() + 3500;
+  }
+
+  /* registrar rostros desde el PC */
+  let elegido = null;
+  function pintarLista() {
+    const q = $('buscar').value.trim().toLowerCase();
+    const ul = $('listaPersonas'); ul.innerHTML = '';
+    personal.filter((p) => !q || p.nombre.toLowerCase().includes(q) || p.cedula.includes(q))
+      .sort((a, b) => (a.rostro ? 1 : 0) - (b.rostro ? 1 : 0) || a.nombre.localeCompare(b.nombre))
+      .forEach((p) => {
+        const li = document.createElement('li'); const b = document.createElement('button'); b.type = 'button';
+        b.setAttribute('aria-pressed', String(elegido === p));
+        const n = document.createElement('span'); n.textContent = p.nombre;
+        const s = document.createElement('small'); s.textContent = p.rostro ? 'Ya registrado · reemplazar' : 'Sin rostro';
+        b.append(n, s);
+        b.addEventListener('click', () => { elegido = p; $('btnCapturar').disabled = false; pintarLista(); });
+        li.appendChild(b); ul.appendChild(li);
+      });
+  }
+  $('buscar').addEventListener('input', pintarLista);
+  $('btnRegistrar').addEventListener('click', () => {
+    elegido = null; $('btnCapturar').disabled = true; $('buscar').value = '';
+    pintarLista(); aviso(''); exito('');
+    // la cámara sigue encendida; se pasa el video a esta vista
+    $('vRegistrar').insertBefore($('camBox'), $('buscar'));
+    vista('vRegistrar');
+    camMsg('Registro de rostro', 'Elija al trabajador y pídale que mire a la cámara.');
+    pausaHasta = Date.now() + 36e5;
+  });
+  function volverKiosco() {
+    $('vKiosco').firstElementChild.prepend($('camBox'));
+    vista('vKiosco'); pausaHasta = 0; pintarPersonal();
+    camMsg('Acérquese a la cámara', 'Mire de frente, sin gorra ni gafas oscuras.');
+    if (!analizando) bucle();
+  }
+  $('btnVolverKiosco').addEventListener('click', volverKiosco);
+  $('btnCapturar').addEventListener('click', async () => {
+    if (!elegido) return;
+    aviso('');
+    const b = $('btnCapturar'); b.disabled = true; b.textContent = 'Analizando…';
+    try {
+      await modelos;
+      const caras = await faceapi.detectAllFaces($('video'), new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 })).withFaceLandmarks().withFaceDescriptors();
+      if (!caras.length) throw new Error('No se ve ningún rostro. Pídale que mire de frente a la cámara.');
+      if (caras.length > 1) throw new Error('Hay más de una persona frente a la cámara. Debe quedar solo el trabajador.');
+      const desc = Array.from(caras[0].descriptor, (x) => Math.round(x * 100000) / 100000);
+      b.textContent = 'Guardando…';
+      await api('registrarRostroPC', { token: sst.token, cedula: elegido.cedula, rostro: desc, foto: fotoDelVideo() });
+      elegido.rostro = desc;
+      exito('Rostro de ' + elegido.nombre + ' registrado.');
+      elegido = null; pintarLista();
+    } catch (e) {
+      if (/^SESION/.test(e.message)) { cerrarSST(e.message.replace(/^SESION:\s*/, '')); return; }
+      aviso(e.message);
+    } finally { b.textContent = 'Capturar rostro'; b.disabled = !elegido; }
+  });
+
+  $('btnActualizar').addEventListener('click', async () => {
+    try { personal = await api('personalSST', { token: sst.token }); pintarPersonal(); refrescarMarcas(); exito('Lista de personal actualizada.'); }
+    catch (e) { if (/^SESION/.test(e.message)) cerrarSST(e.message.replace(/^SESION:\s*/, '')); else aviso(e.message); }
+  });
+
+  function apagarCamara() { if (flujo) { flujo.getTracks().forEach((t) => t.stop()); flujo = null; } }
+  function cerrarSST(msg) {
+    guardarSST(null); sst = null; apagarCamara();
+    vista('vSstLogin'); if (msg) aviso(msg);
+  }
+  $('btnSstSalir').addEventListener('click', () => cerrarSST());
+  setInterval(() => { if (sst && !$('vKiosco').hidden) refrescarMarcas(); }, 90000);
+
+  /* ---------- inicio ---------- */
+  async function iniciarModo() {
+    aviso(''); exito('');
+    if (location.hash === '#sst') {
+      modoSST(true);
+      sst = leerSST();
+      if (sst) {
+        try { personal = await api('personalSST', { token: sst.token }); abrirKiosco(); return; }
+        catch (e) { guardarSST(null); sst = null; if (!/^SESION/.test(e.message)) aviso(e.message); }
+      }
+      vista('vSstLogin');
+      return;
+    }
+    modoSST(false); apagarCamara();
+    const guardado = leer();
+    if (guardado && guardado.cedula && guardado.pin) {
+      $('cedula').value = guardado.cedula;
+      entrar(guardado.cedula, guardado.pin, true);
+    } else {
+      irPaso('cedula');
+    }
+  }
+  window.addEventListener('hashchange', iniciarModo);
+  iniciarModo();
+</script>
+</body>
+</html>
